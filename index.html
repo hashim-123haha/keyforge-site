@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeyForge — bind any key to any action</title>
+<meta name="description" content="KeyForge is a free Windows utility that binds any keyboard key to any action — open apps, folders, links, or copy snippets. System-wide, from any app.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='6' fill='%230e1a2b' stroke='%233d9bff' stroke-width='2'/%3E%3Ctext x='16' y='22' font-family='Consolas,monospace' font-size='16' font-weight='bold' fill='%233d9bff' text-anchor='middle'%3EK%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0d13;
+  --bg-raise:#0e1219;
+  --panel:#10151e;
+  --line:#222a37;
+  --line-soft:#1a212c;
+  --text:#e9edf4;
+  --muted:#9ba6b6;
+  --faint:#78849a;
+  --accent:#3d9bff;
+  --accent-deep:#1466c4;
+  --accent-ink:#9fd4ff;
+  --amber:#f5b455;
+  --red:#e0685c;
+  --mono:ui-monospace,"Cascadia Code","Cascadia Mono",Consolas,"Courier New",monospace;
+  --sans:"Segoe UI Variable Display","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --u:3.1rem;            /* keycap unit */
+  --kg:.4rem;            /* key gap */
+  --wrap:72rem;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--sans);
+  font-size:1.0625rem;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+/* faint grain so the dark field isn't flat */
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+main,header.nav,footer{position:relative;z-index:1}
+::selection{background:rgba(61,155,255,.35)}
+a{color:var(--accent-ink)}
+a:focus-visible,button:focus-visible,summary:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+  border-radius:4px;
+}
+code{
+  font-family:var(--mono);
+  font-size:.85em;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:5px;
+  padding:.1em .4em;
+  color:var(--accent-ink);
+  overflow-wrap:anywhere;
+}
+kbd{
+  font-family:var(--mono);
+  display:inline-block;
+  padding:.05em .45em .12em;
+  border-radius:.28em;
+  background:linear-gradient(180deg,#1c2330,#131926);
+  border:1px solid #303a4b;
+  border-bottom-color:#0c1017;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 0 #070a10;
+  font-size:.82em;
+  line-height:1.35;
+  color:var(--text);
+}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 1.5rem}
+
+/* ---------- nav ---------- */
+header.nav{
+  position:sticky;top:0;z-index:50;
+  background:rgba(10,13,19,.92);
+  border-bottom:1px solid var(--line-soft);
+}
+.nav-inner{
+  display:flex;align-items:center;gap:2rem;
+  height:3.5rem;
+}
+.wordmark{
+  display:flex;align-items:center;gap:.55rem;
+  font-family:var(--mono);
+  font-weight:700;font-size:1.05rem;letter-spacing:.02em;
+  color:var(--text);text-decoration:none;
+}
+.wordmark .kglyph{
+  display:grid;place-items:center;
+  width:1.65rem;height:1.65rem;border-radius:.38rem;
+  background:linear-gradient(180deg,#123457,#0c2440);
+  border:1px solid #2c6fb8;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 10px rgba(61,155,255,.45),0 2px 0 #070a10;
+  color:var(--accent-ink);
+  font-size:.95rem;font-weight:700;
+}
+.nav-links{display:flex;gap:1.4rem;margin-left:auto;align-items:center}
+.nav-links a:not(.btn-mini){
+  color:var(--muted);text-decoration:none;font-size:.92rem;
+}
+.nav-links a:not(.btn-mini):hover{color:var(--text)}
+.btn-mini{
+  font-family:var(--mono);font-size:.85rem;font-weight:600;
+  color:#06182c;background:var(--accent);
+  text-decoration:none;
+  padding:.42rem .85rem;border-radius:.45rem;
+  border:1px solid #6db8ff;border-bottom-color:var(--accent-deep);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 0 #0d3f77;
+}
+.btn-mini:hover{filter:brightness(1.08)}
+.btn-mini:active{transform:translateY(1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 0 #0d3f77}
+@media(max-width:640px){.nav-links a:not(.btn-mini){display:none}}
+
+/* ---------- hero ---------- */
+.hero{padding:4.2rem 0 1rem}
+.hero-copy{max-width:46rem}
+.tagline{
+  font-family:var(--mono);font-size:.8rem;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--accent);
+  display:inline-flex;align-items:center;gap:.6rem;
+  margin-bottom:1.3rem;
+}
+.tagline::before{
+  content:"";width:2rem;height:1px;background:var(--accent);display:inline-block;opacity:.7;
+}
+h1{
+  font-size:clamp(2.3rem,5.2vw,3.9rem);
+  line-height:1.06;
+  letter-spacing:-.02em;
+  font-weight:650;
+  margin-bottom:1.2rem;
+}
+h1 kbd{
+  font-size:.72em;
+  vertical-align:.06em;
+  padding:.02em .35em .1em;
+  color:var(--accent-ink);
+  border-color:#2c6fb8;
+  background:linear-gradient(180deg,#12314f,#0b2440);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 0 18px rgba(61,155,255,.5),0 3px 0 #071322;
+}
+.sub{
+  color:var(--muted);
+  font-size:clamp(1.05rem,1.6vw,1.22rem);
+  max-width:38rem;
+  margin-bottom:2.1rem;
+}
+.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:1.4rem}
+.btn-dl{
+  display:inline-flex;align-items:center;gap:.7rem;
+  font-family:var(--sans);
+  font-size:1.12rem;font-weight:650;letter-spacing:.005em;
+  color:#041426;
+  background:linear-gradient(180deg,#63b3ff,#2f8fef);
+  text-decoration:none;
+  padding:.95rem 1.7rem;
+  border-radius:.7rem;
+  border:1px solid #8cc7ff;
+  border-bottom:1px solid var(--accent-deep);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    0 4px 0 #0e4d94,
+    0 10px 30px rgba(61,155,255,.35);
+  transition:transform .12s ease,box-shadow .12s ease,filter .12s ease;
+}
+.btn-dl:hover{filter:brightness(1.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 0 #0e4d94,0 12px 38px rgba(61,155,255,.5)}
+.btn-dl:active{
+  transform:translateY(3px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 0 #0e4d94,0 4px 14px rgba(61,155,255,.3);
+}
+.btn-dl svg{flex:none}
+.dl-meta{display:flex;flex-direction:column;gap:.15rem}
+.small-print{
+  font-family:var(--mono);
+  font-size:.78rem;color:var(--muted);letter-spacing:.02em;
+}
+.msi-link{font-size:.85rem;color:var(--faint)}
+.msi-link a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.msi-link a:hover{color:var(--accent-ink)}
+
+/* ---------- keyboard ---------- */
+.kb-stage{
+  margin-top:3.6rem;
+  position:relative;
+  perspective:1400px;
+}
+.kb-stage::before{ /* blue halo behind the deck */
+  content:"";position:absolute;left:50%;top:45%;
+  width:min(60rem,95vw);height:22rem;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side,rgba(35,110,210,.22),rgba(35,110,210,0) 70%);
+  pointer-events:none;
+}
+.kb-scroll{overflow:hidden}
+@media(max-width:760px){
+  .kb-scroll{
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+    mask-image:linear-gradient(90deg,#000 88%,transparent);
+    -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);
+  }
+  .kb-scroll::-webkit-scrollbar{display:none}
+}
+.kb{
+  position:relative;
+  width:max-content;
+  margin:0 auto;
+  padding:1.1rem 1.2rem 1.4rem;
+  border-radius:1rem;
+  background:linear-gradient(180deg,#131924,#0d1118);
+  border:1px solid #262e3c;
+  border-bottom-color:#0a0d13;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.05),
+    0 18px 40px rgba(0,0,0,.55),
+    0 6px 0 #070a0f;
+  transform:rotateX(9deg);
+  transform-origin:50% 100%;
+}
+.krow{
+  display:flex;
+  gap:var(--kg);
+  margin-top:calc(var(--kg) + 1.3rem); /* roomy gutter so bound-key tags sit between rows */
+  position:relative;
+}
+.krow:first-child{margin-top:0}
+.key{
+  position:relative;
+  display:flex;align-items:center;justify-content:center;
+  width:var(--u);height:var(--u);
+  flex:none;
+  border-radius:.42rem;
+  font-family:var(--mono);
+  font-size:calc(var(--u)*.27);
+  color:#aab3c4;
+  background:linear-gradient(180deg,#1c2330,#141a26);
+  border:1px solid #2b3444;
+  border-bottom-color:#0c1017;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.07),
+    0 3px 0 #080b11,
+    0 4px 8px rgba(0,0,0,.45);
+}
+.key.w150{width:calc(var(--u)*1.5 + var(--kg)*.5)}
+.key.w175{width:calc(var(--u)*1.75 + var(--kg)*.75)}
+.key.w225{width:calc(var(--u)*2.25 + var(--kg)*1.25)}
+.key.grow{flex:1 1 auto;width:auto}
+.kgap{width:calc(var(--u)*.5);flex:none}
+.kend{margin-left:auto}
+.key.bound{
+  color:var(--accent-ink);
+  background:linear-gradient(180deg,#14375c,#0b2340);
+  border-color:#2f74bd;
+  border-bottom-color:#123c66;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16),
+    0 3px 0 #071a30,
+    0 0 16px rgba(61,155,255,.55),
+    0 0 40px rgba(61,155,255,.22);
+}
+.key.held{
+  color:#ffd9a1;
+  background:linear-gradient(180deg,#4a3517,#33230e);
+  border-color:#a97b34;
+  border-bottom-color:#57400f;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.14),
+    0 3px 0 #1d1305,
+    0 0 14px rgba(245,180,85,.45);
+}
+.key.conflict{
+  color:#ffb3aa;
+  background:linear-gradient(180deg,#4c211c,#331410);
+  border-color:#a85449;
+  border-bottom-color:#5c2721;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.12),
+    0 3px 0 #1c0b08,
+    0 0 14px rgba(224,104,92,.4);
+}
+@keyframes keypulse{
+  0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 0 #071a30,0 0 14px rgba(61,155,255,.45),0 0 34px rgba(61,155,255,.18)}
+  50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 3px 0 #071a30,0 0 26px rgba(61,155,255,.85),0 0 60px rgba(61,155,255,.38)}
+}
+.key.pulse{animation:keypulse 2.6s ease-in-out infinite}
+.tag{
+  position:absolute;
+  top:calc(100% + .3rem);
+  left:50%;
+  transform:translateX(-50%);
+  z-index:6;
+  white-space:nowrap;
+  font-family:var(--mono);
+  font-size:.62rem;
+  line-height:1;
+  padding:.24rem .45rem .26rem;
+  border-radius:.35rem;
+  color:var(--accent-ink);
+  background:#0a1a2e;
+  border:1px solid rgba(61,155,255,.55);
+  box-shadow:0 4px 14px rgba(0,0,0,.6),0 0 10px rgba(61,155,255,.25);
+  pointer-events:none;
+}
+.tag::before{
+  content:"";
+  position:absolute;
+  top:-.3rem;left:50%;
+  width:1px;height:.3rem;
+  background:rgba(61,155,255,.55);
+}
+.tag-right{left:auto;right:0;transform:none}
+.tag-right::before{left:auto;right:calc(var(--u)*.5)}
+.legend{
+  list-style:none;
+  display:flex;flex-wrap:wrap;justify-content:center;
+  gap:1.6rem;
+  margin-top:1.6rem;
+  font-family:var(--mono);
+  font-size:.78rem;color:var(--muted);
+}
+.legend li{display:flex;align-items:center;gap:.5rem}
+.sw{width:.72rem;height:.72rem;border-radius:.2rem;display:inline-block;border:1px solid rgba(255,255,255,.15)}
+.sw-bound{background:var(--accent);box-shadow:0 0 8px rgba(61,155,255,.8)}
+.sw-held{background:var(--amber);box-shadow:0 0 8px rgba(245,180,85,.6)}
+.sw-conflict{background:var(--red);box-shadow:0 0 8px rgba(224,104,92,.6)}
+@media(max-width:1000px){:root{--u:2.5rem}}
+@media(max-width:850px){:root{--u:2.2rem}}
+@media(max-width:760px){
+  :root{--u:2.3rem;--kg:.32rem}
+  .kb{transform:none;margin:0}
+  .tag{font-size:.6rem}
+}
+
+/* ---------- sections ---------- */
+section{padding:5.5rem 0 0}
+.sec-head{margin-bottom:2.6rem;max-width:40rem}
+.sec-kicker{
+  font-family:var(--mono);font-size:.78rem;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--accent);
+  display:block;margin-bottom:.7rem;
+}
+h2{
+  font-size:clamp(1.7rem,3vw,2.4rem);
+  line-height:1.15;letter-spacing:-.015em;font-weight:650;
+}
+.sec-head p{color:var(--muted);margin-top:.8rem}
+
+/* feature plate — shared 1px borders, like a switch plate */
+.plate{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:1px;
+  background:var(--line);
+  border:1px solid var(--line);
+  border-radius:.9rem;
+  overflow:hidden;
+}
+.cell{
+  background:var(--bg-raise);
+  padding:1.7rem 1.6rem 1.9rem;
+  transition:background .15s ease;
+}
+.cell:hover{background:#121826}
+.cell h3{
+  font-size:1.02rem;font-weight:650;letter-spacing:.005em;
+  margin:.95rem 0 .45rem;
+}
+.cell p{font-size:.93rem;color:var(--muted);line-height:1.55}
+.cell p code{font-size:.82em}
+.chip-ico{
+  display:grid;place-items:center;
+  width:2.4rem;height:2.4rem;
+  border-radius:.5rem;
+  background:linear-gradient(180deg,#1c2330,#141a26);
+  border:1px solid #2b3444;border-bottom-color:#0c1017;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 0 #080b11;
+  color:var(--accent);
+}
+.chip-ico svg{display:block}
+@media(max-width:900px){.plate{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.plate{grid-template-columns:1fr}}
+
+/* how it works */
+.steps{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:2.4rem;
+  counter-reset:step;
+}
+.step{position:relative;padding-top:1rem}
+.step::before{
+  counter-increment:step;
+  content:"0" counter(step);
+  font-family:var(--mono);
+  font-size:3.4rem;font-weight:700;
+  line-height:1;
+  color:transparent;
+  -webkit-text-stroke:1px #33405a;
+  display:block;
+  margin-bottom:1rem;
+}
+.step h3{font-size:1.08rem;font-weight:650;margin-bottom:.5rem}
+.step p{font-size:.95rem;color:var(--muted)}
+.step .conn{
+  position:absolute;top:2.6rem;left:5.2rem;right:-1.2rem;height:1px;
+  background:linear-gradient(90deg,#33405a,transparent);
+}
+.step:last-child .conn{display:none}
+@media(max-width:760px){
+  .steps{grid-template-columns:1fr;gap:1.8rem}
+  .step .conn{display:none}
+}
+
+/* faq */
+.faq-list{max-width:46rem}
+.faq-list details{
+  border-bottom:1px solid var(--line-soft);
+}
+.faq-list details:first-child{border-top:1px solid var(--line-soft)}
+.faq-list summary{
+  cursor:pointer;
+  list-style:none;
+  display:flex;align-items:baseline;gap:1rem;
+  padding:1.15rem .2rem;
+  font-weight:600;font-size:1.02rem;
+  color:var(--text);
+}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::before{
+  content:"+";
+  font-family:var(--mono);
+  color:var(--accent);
+  font-size:1.1rem;
+  flex:none;
+  width:1.1rem;
+  transition:transform .18s ease;
+}
+.faq-list details[open] summary::before{content:"–"}
+.faq-list summary:hover{color:var(--accent-ink)}
+.faq-a{
+  padding:0 .2rem 1.3rem 2.3rem;
+  color:var(--muted);
+  font-size:.95rem;
+  max-width:40rem;
+}
+
+/* bottom cta */
+.cta-band{
+  margin-top:6rem;
+  border-top:1px solid var(--line-soft);
+  background:
+    radial-gradient(60rem 18rem at 50% 120%,rgba(30,100,200,.22),transparent 70%),
+    var(--bg-raise);
+  text-align:center;
+  padding:5rem 0 5.5rem;
+}
+.cta-band h2{margin-bottom:.7rem}
+.cta-band .reassure{
+  font-family:var(--mono);
+  color:var(--muted);font-size:.85rem;letter-spacing:.04em;
+  margin-bottom:2.2rem;
+}
+.cta-band .cta-row{justify-content:center}
+.cta-band .dl-meta{align-items:center}
+
+/* footer */
+footer{
+  border-top:1px solid var(--line-soft);
+  padding:2rem 0 2.6rem;
+}
+.foot-inner{
+  display:flex;flex-wrap:wrap;gap:.6rem 2rem;
+  align-items:baseline;justify-content:space-between;
+  font-size:.85rem;color:var(--faint);
+}
+.foot-inner .fm{font-family:var(--mono)}
+
+/* entrance reveals */
+@media(prefers-reduced-motion:no-preference){
+  .reveal{opacity:0;transform:translateY(14px);animation:rise .7s ease forwards}
+  .r1{animation-delay:.05s}.r2{animation-delay:.15s}.r3{animation-delay:.25s}.r4{animation-delay:.4s}
+  @keyframes rise{to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .key.pulse{animation:none}
+  *{transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="wordmark" href="#top" aria-label="KeyForge home">
+      <span class="kglyph" aria-hidden="true">K</span>KeyForge
+    </a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn-mini" href="KeyForge_0.2.0_x64-setup.exe" download>Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero" aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero-copy">
+        <p class="tagline reveal r1">Free Windows utility</p>
+        <h1 id="hero-h" class="reveal r1">Every <kbd>key</kbd> on your keyboard can do something.</h1>
+        <p class="sub reveal r2">Bind any key to any app, folder, link, or snippet. System-wide, running quietly in your tray.</p>
+        <div class="cta-row reveal r3">
+          <a class="btn-dl" href="KeyForge_0.2.0_x64-setup.exe" download>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M3 5.5 10.5 4.4v7.1H3V5.5zm0 13 7.5 1.1v-7H3v5.9zM11.6 4.2 21 3v8.5h-9.4V4.2zm0 15.6L21 21v-8.4h-9.4v7.2z"/>
+            </svg>
+            Download for Windows
+          </a>
+          <div class="dl-meta">
+            <span class="small-print">v0.2.0 · Windows 10/11 · 64-bit · Free</span>
+            <span class="msi-link">or <a href="KeyForge_0.2.0_x64_en-US.msi" download>get the .msi</a></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ CSS KEYBOARD ============ -->
+      <div class="kb-stage reveal r4">
+        <div class="kb-scroll">
+          <div class="kb" role="img" aria-label="Illustration of a mechanical keyboard where several keys glow blue: D is bound to Discord, G to Gmail, P opens the folder D:\Projects, and F13 copies a snippet to the clipboard.">
+            <div class="krow" aria-hidden="true">
+              <span class="key">Esc</span>
+              <span class="kgap"></span>
+              <span class="key">F1</span><span class="key">F2</span><span class="key">F3</span><span class="key">F4</span>
+              <span class="kgap"></span>
+              <span class="key">F5</span><span class="key">F6</span><span class="key">F7</span><span class="key">F8</span>
+              <span class="kgap"></span>
+              <span class="key">F9</span><span class="key">F10</span><span class="key">F11</span><span class="key">F12</span>
+              <span class="key bound kend">F13<span class="tag tag-right">F13 → clipboard</span></span>
+            </div>
+            <div class="krow" aria-hidden="true">
+              <span class="key w150">Tab</span>
+              <span class="key">Q</span><span class="key">W</span><span class="key">E</span><span class="key">R</span>
+              <span class="key">T</span><span class="key">Y</span><span class="key">U</span><span class="key">I</span>
+              <span class="key">O</span>
+              <span class="key bound">P<span class="tag tag-right">D:\Projects</span></span>
+              <span class="key">[</span><span class="key">]</span>
+              <span class="key grow">\</span>
+            </div>
+            <div class="krow" aria-hidden="true">
+              <span class="key w175">Caps</span>
+              <span class="key">A</span><span class="key">S</span>
+              <span class="key bound pulse">D<span class="tag">Discord</span></span>
+              <span class="key">F</span>
+              <span class="key bound">G<span class="tag">Gmail</span></span>
+              <span class="key">H</span><span class="key">J</span><span class="key">K</span><span class="key">L</span>
+              <span class="key">;</span><span class="key">'</span>
+              <span class="key grow">Enter</span>
+            </div>
+            <div class="krow" aria-hidden="true">
+              <span class="key w225 held">Shift</span>
+              <span class="key">Z</span><span class="key">X</span><span class="key">C</span>
+              <span class="key">V</span><span class="key">B</span>
+              <span class="key conflict">N</span>
+              <span class="key">M</span>
+              <span class="key">,</span><span class="key">.</span><span class="key">/</span>
+              <span class="key grow">Shift</span>
+            </div>
+          </div>
+        </div>
+        <ul class="legend">
+          <li><span class="sw sw-bound"></span> bound key</li>
+          <li><span class="sw sw-held"></span> modifier active</li>
+          <li><span class="sw sw-conflict"></span> key conflict</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section id="features" aria-labelledby="features-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="sec-kicker">Features</span>
+        <h2 id="features-h">A launcher that lives where your fingers already are.</h2>
+      </div>
+      <div class="plate">
+        <article class="cell">
+          <div class="chip-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+          </div>
+          <h3>Bind anything</h3>
+          <p>Apps, protocol links like <code>discord://</code> or <code>spotify://</code>, folders, URLs — or a text snippet copied straight to your clipboard.</p>
+        </article>
+        <article class="cell">
+          <div class="chip-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 4v16M15 4v16"/></svg>
+          </div>
+          <h3>Per-key pause</h3>
+          <p>Press <kbd>Shift</kbd> + the same key to hand it back to Windows for normal typing. Press again to re-arm the binding.</p>
+        </article>
+        <article class="cell">
+          <div class="chip-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+          </div>
+          <h3>Keyboard profiles</h3>
+          <p>Separate binding sets per keyboard — one for the gaming board, one for the laptop. Switch instantly.</p>
+        </article>
+        <article class="cell">
+          <div class="chip-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <h3>Key reader</h3>
+          <p>Captures exotic macro keys — <kbd>F13</kbd> through <kbd>F24</kbd> — on gaming keyboards, so even the weird keys can be bound.</p>
+        </article>
+        <article class="cell">
+          <div class="chip-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18v5H3z"/><path d="m12 4v7m0 0 3-3m-3 3-3-3"/><circle cx="17.5" cy="17.5" r="0.5"/></svg>
+          </div>
+          <h3>Lives in the tray</h3>
+          <p>Closing the window just hides it. Your hotkeys keep working in the background until you say otherwise.</p>
+        </article>
+        <article class="cell">
+          <div class="chip-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/><path d="M14 2v6h6"/></svg>
+          </div>
+          <h3>Your data stays local</h3>
+          <p>Everything is one JSON file in <code>%APPDATA%</code>. Back it up, version it, copy it to another PC — it's yours.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="sec-kicker">How it works</span>
+        <h2 id="how-h">Three steps. No scripting, no config files.</h2>
+      </div>
+      <ol class="steps" style="list-style:none">
+        <li class="step">
+          <span class="conn" aria-hidden="true"></span>
+          <h3>Click a key</h3>
+          <p>KeyForge shows your keyboard on screen. Click the key you want to put to work.</p>
+        </li>
+        <li class="step">
+          <span class="conn" aria-hidden="true"></span>
+          <h3>Point it at something</h3>
+          <p>An app, a link, a folder, or a snippet of text. Pick it, and the key lights up blue.</p>
+        </li>
+        <li class="step">
+          <h3>Press the real key</h3>
+          <p>From any app, any game, any window — the binding fires system-wide, instantly.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="sec-kicker">FAQ</span>
+        <h2 id="faq-h">Fair questions, straight answers.</h2>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>Will Windows Defender or my antivirus flag it?</summary>
+          <div class="faq-a">
+            <p>KeyForge uses the Win32 <code>RegisterHotKey</code> API — it never reads what you type, so there's no keylogging for a scanner to find. Because the app is unsigned, SmartScreen may show a warning on first run; click <strong>More info → Run anyway</strong>.</p>
+          </div>
+        </details>
+        <details>
+          <summary>My macro key does nothing in the key reader.</summary>
+          <div class="faq-a">
+            <p>Some macro keys never send a keycode to Windows at all — they're handled by the keyboard's driver or stay HID-only. Remap them to <kbd>F13</kbd>–<kbd>F24</kbd> in your keyboard's own software first, then KeyForge can grab them.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Which keys can't be bound?</summary>
+          <div class="faq-a">
+            <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd> and <kbd>Win</kbd>+<kbd>L</kbd> are reserved by Windows itself. Everything else is fair game.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Where are my settings stored?</summary>
+          <div class="faq-a">
+            <p>In <code>%APPDATA%\com.athatech.keyforge\config.json</code>. Copy that one file to move your whole setup to another PC.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BOTTOM CTA ============ -->
+  <section class="cta-band" aria-labelledby="cta-h">
+    <div class="wrap">
+      <h2 id="cta-h">Put your keys to work.</h2>
+      <p class="reassure">Free · no account · no telemetry</p>
+      <div class="cta-row">
+        <a class="btn-dl" href="KeyForge_0.2.0_x64-setup.exe" download>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M3 5.5 10.5 4.4v7.1H3V5.5zm0 13 7.5 1.1v-7H3v5.9zM11.6 4.2 21 3v8.5h-9.4V4.2zm0 15.6L21 21v-8.4h-9.4v7.2z"/>
+          </svg>
+          Download for Windows
+        </a>
+        <div class="dl-meta">
+          <span class="small-print">v0.2.0 · Windows 10/11 · 64-bit · Free</span>
+          <span class="msi-link">or <a href="KeyForge_0.2.0_x64_en-US.msi" download>get the .msi</a></span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <span class="fm">KeyForge 0.2.0 — built by AthaTech</span>
+    <span>A tiny native app built with Tauri — no Electron, no background bloat.</span>
+  </div>
+</footer>
+
+</body>
+</html>
